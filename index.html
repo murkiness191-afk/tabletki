@@ -37,7 +37,7 @@ nav button{padding:10px}
 </style></head><body><main id="app"></main><div id="fx" aria-hidden="true"></div><nav id="nav"></nav>
 <script src="config.js"></script>
 <script>
-const OWNER=window.OWNER||'';
+const OWNER=window.OWNER||'https://script.google.com/macros/s/AKfycbyRlvOINgB_zsR3DDsQuYmNcJW-cYGkpQtRS-SrXgFBHyKL1tMs1fDqxE8gbh1MO15Adw/exec';
 const TH={Розовый:340,Лавандовый:265,Персиковый:18,Мятный:160,Голубой:210};
 function theme(){const h=TH[D.theme]??340,k=matchMedia('(prefers-color-scheme:dark)').matches,r=document.documentElement.style;
  r.setProperty('--bg',`hsl(${h} ${k?'30% 11%':'70% 96%'})`);r.setProperty('--card',k?`hsl(${h} 25% 17%)`:'#fff');r.setProperty('--pink',`hsl(${h} ${k?'35% 27%':'80% 89%'})`);r.setProperty('--rose',`hsl(${h} 55% ${k?58:45}%)`)}
