@@ -1,0 +1,65 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Таблетки">
+<link rel="apple-touch-icon" href="icon.png"><title>Таблетки</title>
+<style>
+:root{--bg:#fdf0f4;--card:#fff;--ink:#4a1f33;--soft:#8f637a;--pink:#f8cedd;--rose:#c2376b;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#24131b;--card:#33202a;--ink:#fde8ef;--soft:#c9a0b2;--pink:#5a2c41;--rose:#e0628f;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 ui-rounded,-apple-system,sans-serif;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 90px);max-width:520px;margin:auto}
+h1{font-size:30px;margin:0}h2{font-size:19px;margin:26px 0 10px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+button,input,textarea{font:inherit;color:inherit;border:0;border-radius:99px;padding:10px 14px;background:var(--pink);min-width:0}
+input,textarea{background:var(--card);border:1px solid var(--pink);width:100%}textarea{border-radius:18px;min-height:90px}
+.main{background:var(--rose);color:#fff;width:100%;padding:14px;margin-top:12px}
+.pill{display:flex;width:100%;text-align:left;background:var(--card);border:2px solid var(--pink);margin:8px 0;padding:14px 20px;justify-content:space-between;align-items:center}
+.pill.on{background:var(--rose);border-color:var(--rose);color:#fff}.pill small{display:block;opacity:.8}
+.chip{margin:0 4px 8px 0}.chip.on{background:var(--rose);color:#fff}
+.box{background:var(--card);border-radius:24px;padding:16px;margin:10px 0}
+.days{display:grid;grid-template-columns:40px 1fr 1fr;gap:6px;align-items:center;margin:10px 0;text-align:center}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;justify-content:center;background:var(--card);padding:10px 10px calc(env(safe-area-inset-bottom) + 10px)}
+nav button{background:none}nav button.on{background:var(--pink)}p.s{color:var(--soft)}
+</style></head><body><main id="app"></main><nav id="nav"></nav>
+<script>
+const W=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],S=['Тошнота','Головная боль','Слабость','Головокружение','Боль в животе','Перепады настроения','Сонливость','Всё хорошо'];
+let D={meds:[],log:{},am:'09:00',pm:'21:00'};
+try{Object.assign(D,JSON.parse(localStorage.pills||'{}'))}catch(e){}
+const save=()=>{try{localStorage.pills=JSON.stringify(D)}catch(e){alert('Не удалось сохранить')}};
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const wd=d=>(d.getDay()+6)%7;
+let tab=0,off=0,edit=null;
+const date=()=>{const d=new Date();d.setDate(d.getDate()+off);return d};
+const day=k=>D.log[k]||(D.log[k]={t:{},s:[],n:''});
+function render(){
+ const d=date(),k=key(d),L=D.log[k]||{t:{},s:[],n:''};let h='';
+ if(tab==0){
+  h=`<div class="row"><button onclick="off--;render()" aria-label="Назад">‹</button><h1>${off==0?'Сегодня':d.toLocaleDateString('ru',{day:'numeric',month:'long'})}</h1><button onclick="off=Math.min(0,off+1);render()" aria-label="Вперёд">›</button></div>`;
+  [['am','Утро'],['pm','Вечер']].forEach(([p,n])=>{
+   h+=`<h2>${n}, ${D[p]}</h2>`;
+   const list=D.meds.map(m=>({m,dose:L.t[m.id+p]||m[p][wd(d)],done:m.id+p in L.t})).filter(x=>x.dose);
+   h+=list.map(x=>`<button class="pill ${x.done?'on':''}" onclick="take('${x.m.id}','${p}')"><span>${esc(x.m.name)}<small>${esc(x.dose)}</small></span><span>${x.done?'✓ Выпито':'Отметить'}</span></button>`).join('')||'<p class="s">Ничего не назначено. Добавить можно во вкладке «Таблетки».</p>';
+  });
+  h+=`<h2>Симптомы</h2>`+S.map((s,i)=>`<button class="chip ${L.s.includes(s)?'on':''}" onclick="sym(${i})">${s}</button>`).join('')+`<textarea placeholder="Что ещё чувствуете?" oninput="day('${k}').n=this.value;save()">${esc(L.n)}</textarea>`;
+ }
+ if(tab==1){
+  if(edit){h=`<h1>Таблетка</h1><h2>Название</h2><input id="nm" value="${esc(edit.name)}" oninput="edit.name=this.value"><h2>Дозировка по дням</h2><p class="s">Например: 1 таб или 50 мг. Пустое поле значит, что в это время пить не нужно.</p><div class="days"><span></span><b>Утро</b><b>Вечер</b>`+
+   W.map((w,i)=>`<b>${w}</b>`+['am','pm'].map(p=>`<input aria-label="${w}" value="${esc(edit[p][i])}" oninput="edit.${p}[${i}]=this.value">`).join('')).join('')+
+   `</div><button class="main" onclick="keep()">Сохранить</button><button class="main" style="background:var(--pink);color:var(--ink)" onclick="edit=null;render()">Отмена</button>`}
+  else h='<h1>Мои таблетки</h1>'+D.meds.map(m=>`<div class="box row"><b>${esc(m.name)}</b><span><button onclick="ed('${m.id}')">Изменить</button> <button onclick="del('${m.id}')">Удалить</button></span></div>`).join('')+'<button class="main" onclick="ed()">Добавить таблетку</button>';
+ }
+ if(tab==2){h='<h1>История</h1>'+(Object.keys(D.log).sort().reverse().map(k=>{const l=D.log[k],t=Object.entries(l.t).map(([id,v])=>{const m=D.meds.find(m=>m.id==id.slice(0,-2));return `${id.endsWith('am')?'Утро':'Вечер'}: ${esc(m?m.name:'удалённая')} (${esc(v)})`});const all=[...t,l.s.join(', '),esc(l.n)].filter(Boolean);return all.length?`<div class="box"><b>${k.split('-').reverse().join('.')}</b><br>${all.join('<br>')}</div>`:''}).join('')||'<p class="s">Здесь появятся ваши отметки.</p>')}
+ if(tab==3){h=`<h1>Напоминания</h1><h2>Утром</h2><input type="time" value="${D.am}" onchange="D.am=this.value||D.am;save()"><h2>Вечером</h2><input type="time" value="${D.pm}" onchange="D.pm=this.value||D.pm;save()"><button class="main" onclick="ics()">Добавить в Календарь iPhone</button><p class="s">Календарь будет напоминать каждый день. Если меняете время, сначала удалите старые события.</p>`}
+ app.innerHTML=h;
+ nav.innerHTML=['Сегодня','Таблетки','История',''].map((n,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};edit=null;render()">${i==3?'🔔':n}</button>`).join('');
+}
+function take(id,p){const d=date(),l=day(key(d)),x=id+p;if(x in l.t)delete l.t[x];else l.t[x]=D.meds.find(m=>m.id==id)[p][wd(d)];save();render()}
+function sym(i){const a=day(key(date())).s,j=a.indexOf(S[i]);j<0?a.push(S[i]):a.splice(j,1);save();render()}
+function ed(id){const m=D.meds.find(m=>m.id==id);edit=m?JSON.parse(JSON.stringify(m)):{id:'m'+Date.now(),name:'',am:Array(7).fill(''),pm:Array(7).fill('')};render()}
+function keep(){if(!edit.name.trim())return alert('Напишите название');const i=D.meds.findIndex(m=>m.id==edit.id);i<0?D.meds.push(edit):D.meds[i]=edit;edit=null;save();render()}
+function del(id){if(confirm('Удалить таблетку?')){D.meds=D.meds.filter(m=>m.id!=id);save();render()}}
+function ics(){const s=key(new Date()).replace(/-/g,''),z=s+'T000000Z';
+ const ev=p=>['BEGIN:VEVENT','UID:pills-'+p+'@app','DTSTAMP:'+z,'DTSTART:'+s+'T'+D[p].replace(':','')+'00','DURATION:PT10M','RRULE:FREQ=DAILY','SUMMARY:💊 Выпить таблетки','BEGIN:VALARM','TRIGGER:PT0S','ACTION:DISPLAY','DESCRIPTION:Выпить таблетки','END:VALARM','END:VEVENT'];
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//pills//RU',...ev('am'),...ev('pm'),'END:VCALENDAR'].join('\r\n')],{type:'text/calendar'}));a.download='tabletki.ics';document.body.append(a);a.click();a.remove()}
+render();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!edit)render()});
+</script></body></html>
